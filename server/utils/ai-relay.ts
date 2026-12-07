@@ -43,14 +43,18 @@ export interface RelayInput {
 export const UPSTREAM_CLIENT_UA = 'Word2World'
 
 /**
- * opencode go(https://opencode.ai/inference/go/...)网关要求文本推理请求携带 x-opencode-session
- * (每个对话一个稳定 id,供其路由/提示缓存优化),缺失直接 400 MissingSessionID——
- * 嵌入/decision 类接口豁免,此处只按 baseUrl 命中其推理网关时附加。
+ * opencode go 网关要求文本推理请求携带 x-opencode-session(每个对话一个稳定 id,
+ * 供其路由/提示缓存优化),缺失直接 400 MissingSessionID——嵌入/decision 类接口豁免。
+ * 网关入口有两组实测有效前缀:官方文档的 /inference/go/*(三种 API 格式齐)与
+ * 别名 /zen/go/*(仅 OpenAI 兼容路径;anthropic 路径在该前缀下 404)。
+ * 注意 /zen/* 是另一款按量网关,不要求会话头,不要一并命中。
  */
 export function isOpencodeGoBaseUrl(baseUrl: string): boolean {
   try {
     const u = new URL(baseUrl)
-    return u.protocol === 'https:' && u.host === 'opencode.ai' && u.pathname.startsWith('/inference/go')
+    const p = u.pathname
+    return u.protocol === 'https:' && u.host === 'opencode.ai'
+      && (p.startsWith('/inference/go') || p.startsWith('/zen/go'))
   } catch {
     return false
   }
