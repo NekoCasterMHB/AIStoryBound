@@ -1477,7 +1477,8 @@ async function sendTurn(choice?: string) {
     // 1) 叙事流式(中继 SSE)。失败静默重试一次(HTTP 5xx/网络/超时/空输出):
     //    中途失败时流式可能已上屏半截,重试前 startNarrStream 重建从零开始;
     //    402 余额不足/400 参数错误重试必然复现,直接抛出;玩家取消(CancelledError)不重试
-    const narrOpts = { maxTokens: Math.min(2400, Math.max(800, Math.round(narrLength.value * 2))), temperature: narrTemp.value }
+    // sessionId 传游戏 id:opencode go 类按对话路由的网关用同一会话命中路由/提示缓存,其他供应商忽略
+    const narrOpts = { maxTokens: Math.min(2400, Math.max(800, Math.round(narrLength.value * 2))), temperature: narrTemp.value, sessionId: gameId }
     const tryNarrOnce = async (): Promise<Awaited<ReturnType<typeof aiChat>>> => {
       try {
         return await aiChat(prompt, narrOpts, {

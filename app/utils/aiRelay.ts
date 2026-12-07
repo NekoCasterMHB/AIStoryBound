@@ -46,6 +46,8 @@ export interface AiChatOptions {
   /** 用途路由(仅平台模式生效):'worldGen'=生成世界流水线,'chat'=对话类(缺省)。
    *  服务端按管理员配置的用途路由选择对应配置行;自建 key 模式忽略此字段 */
   purpose?: 'worldGen' | 'chat'
+  /** opencode go 会话标识(可选):同一对话传稳定值(如游戏 id),命中其路由/提示缓存优化;其他供应商忽略 */
+  sessionId?: string
 }
 
 /** 解析上游 SSE 的 data: 行(可能跨块,按行缓冲);onData 拿到原始 JSON,由调用方决定取哪些字段 */

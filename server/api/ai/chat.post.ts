@@ -55,6 +55,8 @@ interface ChatRelayBody {
   config?: { format?: string, baseUrl?: string, apiKey?: string, model?: string }
   /** 用途路由:'worldGen'=生成世界流水线,'chat'=对话类(缺省);仅平台模式生效,决定用管理员配置的哪条配置行 */
   purpose?: string
+  /** opencode go 会话标识(可选):同一对话传稳定值命中其路由/提示缓存优化;服务端清洗后使用,其他供应商忽略 */
+  sessionId?: string
 }
 
 export default defineEventHandler(async (event) => {
@@ -123,13 +125,18 @@ export default defineEventHandler(async (event) => {
   }
 
   // ---- 按格式构建上游请求并转发(思考强制关闭:chat 格式始终发 thinking:{type:'disabled'} 与 reasoning:{enabled:false}) ----
+  // 会话标识仅留安全字符(字母/数字/._-,≤100),opencode go 用,其他供应商在 buildUpstreamRequest 里被忽略
+  const sessionId = typeof body.sessionId === 'string'
+    ? body.sessionId.trim().replace(/[^A-Za-z0-9._-]/g, '').slice(0, 100) || undefined
+    : undefined
   const req = buildUpstreamRequest(relay, {
     messages,
     json: body.json,
     maxTokens,
     temperature: body.temperature,
     thinking: false,
-    stream: true
+    stream: true,
+    sessionId
   })
 
   // 平台模式预扣后的回滚:上游请求阶段的任何失败(连接失败/非 2xx)先退还预扣再抛错,不让用户凭空损失

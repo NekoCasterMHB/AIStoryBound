@@ -31,6 +31,9 @@ export interface RelayInput {
   /** 思考开关:调用方统一传 false。chat 格式忽略此值,始终发 thinking:{type:'disabled'} 与 reasoning:{enabled:false} */
   thinking?: boolean
   stream?: boolean
+  /** opencode go 会话标识(仅该供应商使用):同一对话传稳定值可命中其路由/提示缓存优化;
+   *  缺省时对 opencode go 逐请求生成新 id(仅放弃优化,功能等价;其他供应商完全忽略此字段) */
+  sessionId?: string
 }
 
 /**
@@ -38,6 +41,26 @@ export interface RelayInput {
  * (与 Zed/Claude 等 Agent 的 UA 标识同一惯例)。所有格式(chat/anthropic/responses)统一带上。
  */
 export const UPSTREAM_CLIENT_UA = 'Word2World'
+
+/**
+ * opencode go(https://opencode.ai/inference/go/...)网关要求文本推理请求携带 x-opencode-session
+ * (每个对话一个稳定 id,供其路由/提示缓存优化),缺失直接 400 MissingSessionID——
+ * 嵌入/decision 类接口豁免,此处只按 baseUrl 命中其推理网关时附加。
+ */
+export function isOpencodeGoBaseUrl(baseUrl: string): boolean {
+  try {
+    const u = new URL(baseUrl)
+    return u.protocol === 'https:' && u.host === 'opencode.ai' && u.pathname.startsWith('/inference/go')
+  } catch {
+    return false
+  }
+}
+
+/** 会话头取值:调用方显式传入的 id 清洗后加 ses_ 前缀;未传则逐请求生成(格式照抄官方示例 ses_...) */
+function opencodeSessionId(input: RelayInput): string {
+  const raw = input.sessionId?.trim().replace(/[^A-Za-z0-9._-]/g, '').slice(0, 100)
+  return `ses_${raw || crypto.randomUUID()}`
+}
 
 interface UpstreamRequest {
   url: string
@@ -50,6 +73,8 @@ export function buildUpstreamRequest(cfg: RelayTarget, input: RelayInput): Upstr
   const base = cfg.baseUrl.replace(/\/+$/, '')
   const json = input.json ?? false
   const thinking = input.thinking ?? false
+  // opencode go 专属会话头(其他供应商为空对象,零影响)
+  const sessionHeaders: Record<string, string> = isOpencodeGoBaseUrl(base) ? { 'x-opencode-session': opencodeSessionId(input) } : {}
 
   if (cfg.format === 'anthropic') {
     const system = input.messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n')
@@ -78,7 +103,8 @@ export function buildUpstreamRequest(cfg: RelayTarget, input: RelayInput): Upstr
         'Content-Type': 'application/json',
         'x-api-key': cfg.apiKey,
         'anthropic-version': '2023-06-01',
-        'User-Agent': UPSTREAM_CLIENT_UA
+        'User-Agent': UPSTREAM_CLIENT_UA,
+        ...sessionHeaders
       },
       body
     }
@@ -105,7 +131,8 @@ export function buildUpstreamRequest(cfg: RelayTarget, input: RelayInput): Upstr
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${cfg.apiKey}`,
-        'User-Agent': UPSTREAM_CLIENT_UA
+        'User-Agent': UPSTREAM_CLIENT_UA,
+        ...sessionHeaders
       },
       body
     }
@@ -133,7 +160,8 @@ export function buildUpstreamRequest(cfg: RelayTarget, input: RelayInput): Upstr
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${cfg.apiKey}`,
-      'User-Agent': UPSTREAM_CLIENT_UA
+      'User-Agent': UPSTREAM_CLIENT_UA,
+      ...sessionHeaders
     },
     body
   }
