@@ -76,6 +76,9 @@ export function characterCardToBook(c: CharacterCard): BookCharacter | undefined
       return base
     }) as BookCharacter['玩法喜好']
   }
+  // 自定义角色标记(用户手动新增,非 AI 提取):落中文保留键,解释器读回 custom 并消费该键
+  // (不进 profile 自由区,避免「自定义角色:是」混进 AI 补充设定)
+  if (c.custom === true) bc['自定义角色'] = true
   // 自由区:profile(读取时未识别键并入)原样回写,不与保留键冲突;
   // 先取出再并入——cleanUnknown 是「未知=空」的语义清洗,不应触及用户自由键的任意取值
   const profileEntries = Object.entries(c.profile && typeof c.profile === 'object' ? c.profile : {})

@@ -9,7 +9,11 @@ import { desireTierName, DESIRE_TIERS, SEX_TEXT_KEYS } from '#shared/novel'
 import type { CharacterArc, CharacterCard, SexAttrs, SexTextField } from '#shared/novel'
 import type { BookDoc } from '#shared/novel-v2'
 
-const props = defineProps<{ workId: string }>()
+const props = defineProps<{
+  workId: string
+  /** 快捷新增入口(选角页):打开弹窗后自动追加一张空白自定义角色卡并选中 */
+  autoAdd?: boolean
+}>()
 const emit = defineEmits<{ saved: [] }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -146,6 +150,8 @@ watch(open, async (v) => {
   rebuildAttrRows()
   rebuildArcDraft()
   rebuildSegDrafts()
+  // 选角页「新增自定义角色」快捷入口:打开即自动追加一张空白自定义卡并选中,直接进入编辑
+  if (props.autoAdd) addCard()
   loaded.value = true
 })
 
@@ -182,7 +188,9 @@ const orphanArcBeats = computed<ArcBeatDraft[]>(() => {
 
 // ---- 角色列表操作 ----
 function addCard() {
-  draft.value.push({ name: `角色 ${draft.value.length + 1}`, role: '配角', personality: [] })
+  // custom: 用户手动新增的自定义角色,开局校验豁免(不检查人设完整度/细纲登场,可随意开局);
+  // role 用「自定义」——主角/配角/反派之外的独立角色类别
+  draft.value.push({ name: `角色 ${draft.value.length + 1}`, role: '自定义', personality: [], custom: true })
   selIdx.value = draft.value.length - 1
 }
 
@@ -836,6 +844,8 @@ function normalizeCards(): CharacterCard[] {
     if ((c.chapterVariants ?? []).length) patch.chapterVariants = c.chapterVariants
     // v2 自由区(profile):不进表单的可编辑已知字段,保存时透传,避免被丢弃
     if (c.profile && Object.keys(c.profile).length) patch.profile = c.profile
+    // 自定义角色标记(编辑器新增卡):保存时透传,开局校验豁免依赖它
+    if (c.custom === true) patch.custom = true
     return patch
   })
 }
@@ -1025,9 +1035,9 @@ function confirmRemoveCard() {
                 <span class="max-w-24 truncate">{{ draft[i]?.name || '未命名' }}</span>
                 <span
                   class="shrink-0 rounded-full px-1.5 text-[10px]"
-                  :class="draft[i]?.role === '主角' ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400' : draft[i]?.role === '反派' ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-neutral-500/10 text-neutral-500'"
+                  :class="draft[i]?.custom ? 'bg-info-500/15 text-info-600 dark:text-info-400' : draft[i]?.role === '主角' ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400' : draft[i]?.role === '反派' ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-neutral-500/10 text-neutral-500'"
                 >
-                  {{ draft[i]?.role || '配角' }}
+                  {{ draft[i]?.custom ? '自定义' : (draft[i]?.role || '配角') }}
                 </span>
                 <span
                   v-if="arcOfCard(draft[i]?.name)"
@@ -1091,7 +1101,7 @@ function confirmRemoveCard() {
                 <UFormField label="角色定位">
                   <USelectMenu
                     v-model="roleSel"
-                    :items="withCurrent(sel.role, ['主角', '配角', '反派'])"
+                    :items="withCurrent(sel.role, ['主角', '配角', '反派', '自定义'])"
                     :search-input="false"
                     class="w-full"
                   />

@@ -175,6 +175,23 @@ test('兼容矩阵:人物卡编辑写回(性别/年龄/多别名)不丢失', () 
   assert.equal(bare['别名'], undefined)
 })
 
+test('自定义角色标记:编辑器新增卡往返不丢,且不进 profile 自由区', () => {
+  // 编辑器「添加角色」→ custom:true;开局校验豁免依赖该标记,写回 v2 中文键卡后必须能读回
+  const bc = characterCardToBook({ name: '自定义角色', role: '配角', personality: [], custom: true } as CharacterCard)
+  assert.ok(bc)
+  assert.equal(bc['自定义角色'], true)
+  const parsed = interpretCharacter(bc)
+  assert.ok(parsed)
+  assert.equal(parsed.card.custom, true)
+  // 标记是保留键,不能混进自由区(否则会以「自定义角色:是」进 AI 补充设定)
+  assert.equal('自定义角色' in parsed.profile, false)
+  // AI 提取卡(无标记)读回不带 custom
+  const plain = characterCardToBook({ name: 'AI角色', role: '主角', personality: ['冷静'] } as CharacterCard)
+  assert.ok(plain)
+  assert.equal(plain['自定义角色'], undefined)
+  assert.equal(interpretCharacter(plain)?.card.custom, undefined)
+})
+
 test('兼容矩阵:基础卡「已死亡」废弃(一律视为生,死亡只以段状态/局内动态状态表达)', () => {
   // 旧导出卡带 dead:true → 落库不写「已死亡」键;解释器读旧卡忽略该键(且不漏进自由区)
   const bc = characterCardToBook({

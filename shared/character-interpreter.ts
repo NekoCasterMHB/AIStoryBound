@@ -101,7 +101,9 @@ export function interpretCharacter(raw: BookCharacter): InterpretedCard | undefi
     dead: null,
     patience: toNumber(raw['耐心']) ?? null,
     softness: toNumber(raw['心软']) ?? null,
-    desire: toNumber(raw['性欲强度']) ?? null
+    desire: toNumber(raw['性欲强度']) ?? null,
+    // 用户手动新增的自定义角色:开局校验豁免(不检查人设完整度/细纲登场)
+    ...(raw['自定义角色'] === true ? { custom: true } : {})
   }
 
   // 关系:对象=另一人物姓名,值=-100..100亲密度,type 由说明兜底
@@ -148,7 +150,7 @@ export function interpretCharacter(raw: BookCharacter): InterpretedCard | undefi
   // 「弧线」字段已废除(world.characterArcs 为唯一权威,§11.1):旧文件遗留的 弧线 键在此静默忽略,不进 profile
 
   // 未识别键 → profile(排除已消费保留键;「身份下性别」是旧数据的性别别名键,已并入性别,不入自由区)
-  const consumed = new Set(['姓名', '角色', '身份', '外貌', '性格', '背景', '目标', '关系', '别名', '性别', '身份下性别', '年龄', '说话风格', '能力', '恐惧', '弱点', '秘密', '首次出场', '已死亡', '耐心', '心软', '性欲强度', '玩法喜好', '成人属性', '弧线'])
+  const consumed = new Set(['姓名', '角色', '身份', '外貌', '性格', '背景', '目标', '关系', '别名', '性别', '身份下性别', '年龄', '说话风格', '能力', '恐惧', '弱点', '秘密', '首次出场', '已死亡', '耐心', '心软', '性欲强度', '玩法喜好', '成人属性', '弧线', '自定义角色'])
   const profile: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(raw)) {
     if (!consumed.has(k)) profile[k] = v

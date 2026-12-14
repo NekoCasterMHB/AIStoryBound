@@ -19,6 +19,14 @@ const work = ref<BookView | null>(null)
 const loadError = ref<string | null>(null)
 const creating = ref(false)
 
+/** 载入作品视图(首载与角色卡编辑保存后共用) */
+async function reloadWork() {
+  work.value = await loadWorkView(workId)
+  if (!work.value) loadError.value = '本地未找到该作品'
+  // 智能刷新最后操作时间(book2 行级 / v1 works)
+  else void touchWorkSmart(workId)
+}
+
 onMounted(async () => {
   // 兼容提示的关闭记录(localStorage,读不到视为未关闭)
   try {
@@ -26,17 +34,22 @@ onMounted(async () => {
   } catch {
     legacyHintDismissed.value = false
   }
-  work.value = await loadWorkView(workId)
-  if (!work.value) loadError.value = '本地未找到该作品'
-  // 智能刷新最后操作时间(book2 行级 / v1 works)
-  else void touchWorkSmart(workId)
+  await reloadWork()
 })
 
+// ---- 新增自定义角色快捷入口:打开角色卡编辑器并自动建一张空白自定义卡 ----
+const charEditorOpen = ref(false)
+
+async function onCardsSaved() {
+  await reloadWork()
+  toast.add({ title: '角色卡已更新', color: 'success' })
+}
+
 const cards = computed(() => work.value?.characters ?? [])
-/** 选角列表:主角置前,其余保持原相对顺序(仅展示排序;逻辑仍用 cards 原序) */
+/** 选角列表:自定义角色(手动新增)置前,其次主角,其余保持原相对顺序(仅展示排序;逻辑仍用 cards 原序) */
 const sortedCards = computed(() => {
-  const rank = (r?: string) => (r === '主角' ? 0 : 1)
-  return [...cards.value].sort((a, b) => rank(a.role) - rank(b.role))
+  const rank = (c: { role?: string, custom?: boolean }) => c.custom ? 0 : (c.role === '主角' ? 1 : 2)
+  return [...cards.value].sort((a, b) => rank(a) - rank(b))
 })
 const characterArcs = computed<CharacterArc[]>(() => work.value?.world.characterArcs ?? [])
 
@@ -63,20 +76,23 @@ const arcByCardName = computed(() => {
   return map
 })
 
-/** 判断角色是否在所选细纲段登场(共享匹配见 #shared/game:isCharacterInCast;cast 缺失时全部视为登场) */
-function isInBeatCast(card: { name: string, alias?: string | null }): boolean {
+/** 判断角色是否在所选细纲段登场(共享匹配见 #shared/game:isCharacterInCast;cast 缺失时全部视为登场)。
+ *  自定义角色(用户手动新增)不参与细纲登场检查——不在任何剧情线 cast 里也可随意开局。 */
+function isInBeatCast(card: { name: string, alias?: string | null, custom?: boolean }): boolean {
+  if (card.custom) return true
   if (openingMode.value !== 'beat') return true
   return isCharacterInCast(card, selectedBeat.value?.cast ?? [])
 }
 
 /** 残缺作品拦截:角色卡过少或多数卡缺少基本人设信息时禁止开局。
- *  覆盖两类来源:本修复前生成的旧作品(成书输出被截断只留下主角)、用户手动删卡后的极端状态。 */
+ *  覆盖两类来源:本修复前生成的旧作品(成书输出被截断只留下主角)、用户手动删卡后的极端状态。
+ *  自定义角色(用户手动新增)是玩家主动添加的,不做人设完整度检查——不参与 shell 计数,计入总数只稀释比例。 */
 const brokenReason = computed(() => {
   const list = cards.value
   if (!work.value) return null
   if (list.length === 0) return '该作品没有识别到任何角色卡'
   if (list.length < 2) return `该作品只识别到 ${list.length} 张角色卡`
-  const shell = list.filter(c => !c.background?.trim() && !(c.personality ?? []).length && !c.appearance?.trim()).length
+  const shell = list.filter(c => !c.custom && !c.background?.trim() && !(c.personality ?? []).length && !c.appearance?.trim()).length
   if (shell * 2 >= list.length) return `该作品 ${list.length} 张角色卡中有 ${shell} 张缺少基本人设信息(背景/性格/外貌全空)`
   return null
 })
@@ -280,6 +296,8 @@ async function startAs(characterName: string) {
 function roleColor(role: string | undefined) {
   if (role === '主角') return 'primary'
   if (role === '反派') return 'error'
+  // 自定义角色:主角/配角之外的独立类别
+  if (role === '自定义') return 'info'
   return 'neutral'
 }
 
@@ -580,10 +598,10 @@ function dismissLegacyHint() {
           </div>
           <div class="flex flex-col items-end gap-1">
             <UBadge
-              :color="roleColor(c.role)"
+              :color="roleColor(c.custom ? '自定义' : c.role)"
               variant="soft"
             >
-              {{ c.role || '配角' }}
+              {{ c.custom ? '自定义' : (c.role || '配角') }}
             </UBadge>
             <UBadge
               v-if="arcByCardName[c.name]"
@@ -637,7 +655,29 @@ function dismissLegacyHint() {
           {{ isV2 ? '选择时间点开局' : (isInBeatCast(c) ? `扮演${c.name}` : '该段未登场,不可扮演') }}
         </UButton>
       </UCard>
+
+      <!-- 快捷入口:新增自定义角色(打开编辑器并自动建一张空白自定义卡;开局校验豁免、置前排序) -->
+      <button
+        type="button"
+        class="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 p-6 text-center text-neutral-500 transition hover:border-primary-400 hover:text-primary-600 dark:border-neutral-700 dark:hover:border-primary-400 dark:hover:text-primary-400"
+        @click="charEditorOpen = true"
+      >
+        <UIcon
+          name="i-lucide-user-plus"
+          class="size-7"
+        />
+        <span class="text-sm font-medium">新增自定义角色</span>
+        <span class="text-xs text-neutral-400">不在原著里?创建一个自己的角色加入故事</span>
+      </button>
     </div>
+
+    <!-- 角色卡编辑器(选角页快捷新增自定义角色) -->
+    <CharacterCardsModal
+      v-model:open="charEditorOpen"
+      :work-id="workId"
+      auto-add
+      @saved="onCardsSaved"
+    />
 
     <!-- 世界详情弹窗 -->
     <WorldDetailModal

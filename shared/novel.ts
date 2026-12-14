@@ -133,6 +133,9 @@ export interface CharacterCard {
   chapterVariants?: CharacterChapterVariant[]
   /** v2 自由区:未识别/扩展字段(中文载多后注入 AI「补充设定」;旧卡无此字段) */
   profile?: Record<string, unknown>
+  /** 用户手动新增的自定义角色(编辑器「添加角色」,非 AI 提取):
+   *  开局校验豁免——不参与人设完整度检查、不受细纲段 cast 限制,可随意开局 */
+  custom?: boolean
 }
 
 // ---- 角色卡兼容归一(外部/旧版本导出的 zip 可能把 appearance 存成结构化对象、personality 存成字符串等) ----
@@ -242,6 +245,8 @@ export function normalizeCharacterCard(raw: unknown): CharacterCard | undefined 
     if (kinks.length) out.kinks = kinks
   }
   if (c.sex && typeof c.sex === 'object') out.sex = c.sex as SexAttrs
+  // 自定义角色标记(用户手动新增):归一透传,开局校验豁免依赖它
+  if (c.custom === true) out.custom = true
   if (Array.isArray(c.chapterVariants)) {
     const variants = c.chapterVariants.filter((v): v is CharacterChapterVariant =>
       !!v && typeof v === 'object' && typeof (v as { patch?: unknown }).patch === 'object' && (v as { patch?: unknown }).patch !== null)
