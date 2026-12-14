@@ -317,15 +317,15 @@ function workCardTags(w: BookView): string[] {
   return tags
 }
 
-/** 每部本地作品的「更多操作」菜单:世界详情 / 编辑正文 / 编辑角色卡 / 重新生成世界 / 同步云端 / 删除
+/** 每部本地作品的「更多操作」菜单:世界详情 / 编辑正文 / 新增/编辑角色卡 / 重新生成世界 / 同步云端 / 删除
  *  「编辑正文」统一走 /edit 全文编辑:v1 作品按章节切分保存;v2(book2)作品编辑归档全文 txt(books.fulltext,作品包内全文)。
- *  每段剧情/状态等分段数据在「编辑角色卡」内按段编辑。
+ *  每段剧情/状态等分段数据在「新增/编辑角色卡」内按段编辑。
  *  「重新生成世界」对 v2 开放:generate?from=work 经 loadWorkView 统一读正文(book2 fulltext),生成产物以新任务落库,不覆盖原作。 */
 function workMenuItems(w: BookView): DropdownMenuItem[][] {
   const firstGroup: DropdownMenuItem[] = [
     { label: '世界详情', icon: 'i-lucide-globe', onSelect: () => openWorldDetail(w.id) },
     { label: !(w.fulltext || w.textChars) ? '补全正文' : '编辑正文', icon: 'i-lucide-pencil', onSelect: () => navigateTo(`/edit/${w.id}`) },
-    { label: '编辑角色卡', icon: 'i-lucide-users', onSelect: () => openCharEditor(w.id) },
+    { label: '新增/编辑角色卡', icon: 'i-lucide-users', onSelect: () => openCharEditor(w.id) },
     { label: '重新生成世界', icon: 'i-lucide-refresh-cw', onSelect: () => navigateTo(`/generate?from=work&id=${w.id}`) },
     { label: '同步云端', icon: 'i-lucide-cloud-upload', disabled: syncingWorkId.value === w.id, onSelect: () => syncWorkToCloudZip(w) }
   ]

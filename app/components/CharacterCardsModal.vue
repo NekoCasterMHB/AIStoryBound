@@ -1008,39 +1008,53 @@ function confirmRemoveCard() {
 
       <template v-else>
         <div class="flex flex-col gap-4 sm:flex-row">
-          <!-- 角色列表:移动端横向滚动,桌面端左侧列表 -->
-          <div class="flex shrink-0 gap-1.5 overflow-x-auto pb-1 sm:w-48 sm:flex-col sm:overflow-y-auto sm:pb-0 sm:pr-1 sm:max-h-[60vh]">
-            <button
-              v-for="i in orderedCardIndexes"
-              :key="i"
-              type="button"
-              class="flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-sm transition"
-              :class="i === selIdx
-                ? 'border-primary-500/60 bg-primary-500/10 text-primary-600 dark:text-primary-400'
-                : 'border-(--ui-border) text-(--ui-text) hover:border-primary-400/50'"
-              @click="selIdx = i"
-            >
-              <span class="max-w-24 truncate">{{ draft[i]?.name || '未命名' }}</span>
-              <span
-                class="shrink-0 rounded-full px-1.5 text-[10px]"
-                :class="draft[i]?.role === '主角' ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400' : draft[i]?.role === '反派' ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-neutral-500/10 text-neutral-500'"
+          <!-- 角色列表:移动端横向滚动 + 新增按钮独立常驻右侧(主色高亮,不随列表滚走);
+               桌面端左侧纵向列表,新增按钮仍在列尾(原样式) -->
+          <div class="flex min-w-0 items-center gap-1.5 sm:block sm:w-48 sm:shrink-0">
+            <div class="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1 sm:flex-col sm:overflow-y-auto sm:pb-0 sm:pr-1 sm:max-h-[60vh]">
+              <button
+                v-for="i in orderedCardIndexes"
+                :key="i"
+                type="button"
+                class="flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-sm transition"
+                :class="i === selIdx
+                  ? 'border-primary-500/60 bg-primary-500/10 text-primary-600 dark:text-primary-400'
+                  : 'border-(--ui-border) text-(--ui-text) hover:border-primary-400/50'"
+                @click="selIdx = i"
               >
-                {{ draft[i]?.role || '配角' }}
-              </span>
-              <span
-                v-if="arcOfCard(draft[i]?.name)"
-                class="shrink-0 text-[10px] text-primary-600 dark:text-primary-400"
-                title="有独立故事线"
-              >线</span>
-            </button>
+                <span class="max-w-24 truncate">{{ draft[i]?.name || '未命名' }}</span>
+                <span
+                  class="shrink-0 rounded-full px-1.5 text-[10px]"
+                  :class="draft[i]?.role === '主角' ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400' : draft[i]?.role === '反派' ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-neutral-500/10 text-neutral-500'"
+                >
+                  {{ draft[i]?.role || '配角' }}
+                </span>
+                <span
+                  v-if="arcOfCard(draft[i]?.name)"
+                  class="shrink-0 text-[10px] text-primary-600 dark:text-primary-400"
+                  title="有独立故事线"
+                >线</span>
+              </button>
+              <!-- 桌面端:左侧列尾的新增按钮 -->
+              <UButton
+                block
+                color="neutral"
+                variant="soft"
+                size="sm"
+                icon="i-lucide-plus"
+                label="添加角色"
+                class="hidden shrink-0 sm:inline-flex sm:mt-1"
+                @click="addCard"
+              />
+            </div>
+            <!-- 移动端:独立于滚动列表、常驻右侧的高亮新增按钮 -->
             <UButton
-              block
-              color="neutral"
-              variant="soft"
+              class="shrink-0 sm:hidden"
+              color="primary"
+              variant="solid"
               size="sm"
               icon="i-lucide-plus"
               label="添加角色"
-              class="shrink-0 sm:mt-1"
               @click="addCard"
             />
           </div>
@@ -1656,7 +1670,7 @@ function confirmRemoveCard() {
               class="size-8 text-neutral-300"
             />
             <p class="text-sm text-neutral-500">
-              还没有角色卡,点击左侧「添加角色」手动创建;<br>
+              还没有角色卡,点击「添加角色」手动创建;<br>
               也可以在生成世界页重新生成,自动提取人物卡
             </p>
           </div>
